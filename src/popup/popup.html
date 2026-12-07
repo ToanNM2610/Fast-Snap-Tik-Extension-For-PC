@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fast Snap Tik</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- HOME SCREEN -->
+    <section id="screen-home" class="screen active" data-screen="home">
+      <header class="topbar">
+        <div class="brand">
+          <img src="../../icons/icon32.png" alt="" class="brand-icon" width="24" height="24" />
+          <h1 id="app-title" class="topbar-title"></h1>
+        </div>
+        <button id="btn-open-settings" type="button" class="icon-btn" data-nav="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <main class="screen-body">
+        <!-- Link Input Card -->
+        <div class="card input-card">
+          <div class="input-wrap">
+            <input id="link-input" type="text" class="text-input" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="btn-row">
+            <button id="btn-paste" type="button" class="btn btn-secondary"></button>
+            <button id="btn-clear" type="button" class="btn btn-secondary"></button>
+            <button id="btn-extract" type="button" class="btn btn-primary btn-grow"></button>
+          </div>
+        </div>
+
+        <!-- Loading Card -->
+        <div id="loading-card" class="card loading-card hidden" role="status" aria-live="polite">
+          <div class="loading-row">
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="loading-stage" class="loading-text"></span>
+          </div>
+          <div class="progress-track indeterminate">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Error Card -->
+        <div id="error-card" class="card error-card hidden" role="alert">
+          <p id="error-message" class="error-text"></p>
+          <div class="error-actions">
+            <button id="btn-retry" type="button" class="btn btn-secondary btn-sm"></button>
+          </div>
+        </div>
+
+        <!-- Result Card -->
+        <div id="result-card" class="card result-card hidden">
+          <div class="media-summary">
+            <img id="result-poster" class="poster-thumb hidden" alt="" />
+            <div class="media-meta">
+              <div id="result-title" class="media-title"></div>
+              <div class="media-sub">
+                <span id="result-author" class="media-author"></span>
+                <span id="result-duration" class="media-badge hidden"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Video / Audio Options -->
+          <div id="video-section" class="result-section hidden">
+            <div id="video-options-list" class="option-list" role="radiogroup"></div>
+            <button id="btn-download-video" type="button" class="btn btn-primary btn-block"></button>
+          </div>
+
+          <!-- Photo Post Options -->
+          <div id="photo-section" class="result-section hidden">
+            <div class="photo-toolbar">
+              <button id="btn-download-all" type="button" class="btn btn-primary btn-sm"></button>
+              <button id="btn-select-toggle" type="button" class="btn btn-secondary btn-sm"></button>
+              <button id="btn-download-selected" type="button" class="btn btn-secondary btn-sm hidden"></button>
+            </div>
+            <div id="photo-list" class="photo-list"></div>
+
+            <div id="photo-extra-section" class="extra-section hidden">
+              <div id="photo-extra-title" class="section-label"></div>
+              <div id="photo-extra-list" class="extra-list"></div>
+            </div>
+          </div>
+
+          <!-- Active Download Progress -->
+          <div id="download-progress-card" class="subcard progress-subcard hidden">
+            <div class="progress-header">
+              <span id="download-progress-label" class="progress-label"></span>
+              <span id="download-progress-pct" class="progress-pct"></span>
+            </div>
+            <div class="progress-track">
+              <div id="download-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-actions">
+              <button id="btn-cancel-download" type="button" class="btn btn-secondary btn-sm"></button>
+            </div>
+          </div>
+
+          <!-- Completed Download Actions -->
+          <div id="download-done-card" class="subcard done-subcard hidden">
+            <div id="download-done-msg" class="done-msg"></div>
+            <div class="done-actions">
+              <button id="btn-open-file" type="button" class="btn btn-primary btn-sm"></button>
+              <button id="btn-share-copy" type="button" class="btn btn-secondary btn-sm"></button>
+              <button id="btn-open-folder" type="button" class="btn btn-secondary btn-sm"></button>
+              <button id="btn-download-again" type="button" class="btn btn-ghost btn-sm"></button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- SETTINGS SCREEN -->
+    <section id="screen-settings" class="screen" data-screen="settings">
+      <header class="topbar">
+        <button id="btn-settings-back" type="button" class="icon-btn" data-back="home" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="settings-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+
+      <main class="screen-body">
+        <div class="settings-list">
+          <button id="nav-about" type="button" class="settings-row" data-nav="about">
+            <span class="settings-row-text">
+              <span id="label-nav-about" class="settings-row-title"></span>
+              <span id="sub-nav-about" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button id="nav-theme" type="button" class="settings-row" data-nav="theme">
+            <span class="settings-row-text">
+              <span id="label-nav-theme" class="settings-row-title"></span>
+              <span id="sub-nav-theme" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button id="nav-history" type="button" class="settings-row" data-nav="history">
+            <span class="settings-row-text">
+              <span id="label-nav-history" class="settings-row-title"></span>
+              <span id="sub-nav-history" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button id="nav-log" type="button" class="settings-row" data-nav="log">
+            <span class="settings-row-text">
+              <span id="label-nav-log" class="settings-row-title"></span>
+              <span id="sub-nav-log" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button id="nav-updates" type="button" class="settings-row" data-nav="updates">
+            <span class="settings-row-text">
+              <span id="label-nav-updates" class="settings-row-title"></span>
+              <span id="sub-nav-updates" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button id="nav-language" type="button" class="settings-row" data-nav="language">
+            <span class="settings-row-text">
+              <span id="label-nav-language" class="settings-row-title"></span>
+              <span id="sub-nav-language" class="settings-row-sub"></span>
+            </span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </main>
+    </section>
+
+    <!-- ABOUT SCREEN -->
+    <section id="screen-about" class="screen" data-screen="about">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="about-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <div class="card about-card">
+          <div class="about-header">
+            <img src="../../icons/icon48.png" alt="" class="about-icon" width="40" height="40" />
+            <div>
+              <div id="about-app-name" class="about-name"></div>
+              <div id="about-version" class="about-version"></div>
+            </div>
+          </div>
+          <p id="about-desc" class="about-text"></p>
+          <p id="about-douyin" class="about-text"></p>
+          <p id="about-copyright" class="about-text about-muted"></p>
+          <div class="about-divider"></div>
+          <p id="about-owner" class="about-owner"></p>
+        </div>
+      </main>
+    </section>
+
+    <!-- THEME SCREEN -->
+    <section id="screen-theme" class="screen" data-screen="theme">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="theme-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <div class="choice-list" role="radiogroup" id="theme-choice-list">
+          <label class="choice-card" for="theme-white">
+            <input id="theme-white" type="radio" name="theme" value="white" />
+            <span class="theme-swatch swatch-white" aria-hidden="true"></span>
+            <span id="label-theme-white" class="choice-label"></span>
+          </label>
+          <label class="choice-card" for="theme-black">
+            <input id="theme-black" type="radio" name="theme" value="black" />
+            <span class="theme-swatch swatch-black" aria-hidden="true"></span>
+            <span id="label-theme-black" class="choice-label"></span>
+          </label>
+        </div>
+      </main>
+    </section>
+
+    <!-- HISTORY SCREEN -->
+    <section id="screen-history" class="screen" data-screen="history">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="history-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <div id="history-empty" class="empty-state hidden"></div>
+        <div id="history-list" class="history-list"></div>
+      </main>
+    </section>
+
+    <!-- LOG SCREEN -->
+    <section id="screen-log" class="screen" data-screen="log">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="log-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <label class="card settings-toggle-row log-toggle-card" for="toggle-log-enabled">
+          <span id="label-log-enabled" class="settings-row-title"></span>
+          <span class="switch">
+            <input id="toggle-log-enabled" type="checkbox" />
+            <span class="switch-track"></span>
+          </span>
+        </label>
+
+        <div class="log-controls">
+          <div class="filter-bar" id="log-filter-bar" role="group">
+            <button type="button" class="chip active" data-log-filter="ALL" id="filter-all"></button>
+            <button type="button" class="chip" data-log-filter="ERROR" id="filter-error"></button>
+            <button type="button" class="chip" data-log-filter="WARN" id="filter-warn"></button>
+            <button type="button" class="chip" data-log-filter="INFO" id="filter-info"></button>
+          </div>
+          <span id="log-count" class="log-count"></span>
+        </div>
+
+        <div class="btn-row log-actions">
+          <button id="btn-log-copy" type="button" class="btn btn-secondary btn-sm"></button>
+          <button id="btn-log-export" type="button" class="btn btn-secondary btn-sm"></button>
+          <button id="btn-log-clear" type="button" class="btn btn-secondary btn-sm"></button>
+        </div>
+
+        <div id="log-confirm-bar" class="card confirm-bar hidden">
+          <span id="log-confirm-msg" class="confirm-msg"></span>
+          <div class="confirm-actions">
+            <button id="btn-log-clear-cancel" type="button" class="btn btn-secondary btn-sm"></button>
+            <button id="btn-log-clear-confirm" type="button" class="btn btn-danger btn-sm"></button>
+          </div>
+        </div>
+
+        <div id="log-empty" class="empty-state hidden"></div>
+        <div id="log-list" class="log-list"></div>
+      </main>
+    </section>
+
+    <!-- UPDATES SCREEN -->
+    <section id="screen-updates" class="screen" data-screen="updates">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="updates-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <div id="updates-list" class="updates-list"></div>
+      </main>
+    </section>
+
+    <!-- LANGUAGE SCREEN -->
+    <section id="screen-language" class="screen" data-screen="language">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-back="settings" aria-label="">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <h2 id="language-title" class="topbar-title"></h2>
+        <span class="topbar-spacer"></span>
+      </header>
+      <main class="screen-body">
+        <div class="choice-list" role="radiogroup" id="language-choice-list">
+          <label class="choice-card" for="lang-vi">
+            <input id="lang-vi" type="radio" name="language" value="vi" />
+            <span id="label-lang-vi" class="choice-label"></span>
+          </label>
+          <label class="choice-card" for="lang-en">
+            <input id="lang-en" type="radio" name="language" value="en" />
+            <span id="label-lang-en" class="choice-label"></span>
+          </label>
+        </div>
+      </main>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+{
+  "manifest_version": 3,
+  "name": "Fast Snap Tik",
+  "version": "1.0.0",
+  "description": "Download TikTok and Douyin videos, photos and live photos without watermark in one click.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Fast Snap Tik",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background/service_worker.js",
+    "type": "module"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "downloads",
+    "downloads.open",
+    "storage",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "*://*.tiktok.com/*",
+    "*://*.tiktokcdn.com/*",
+    "*://*.tiktokcdn-us.com/*",
+    "*://*.tiktokcdn-eu.com/*",
+    "*://*.tiktokv.com/*",
+    "*://*.byteoversea.com/*",
+    "*://*.ibytedtos.com/*",
+    "*://*.muscdn.com/*",
+    "*://*.douyin.com/*",
+    "*://*.iesdouyin.com/*",
+    "*://*.douyinvod.com/*",
+    "*://*.douyinpic.com/*",
+    "*://*.douyincdn.com/*",
+    "*://*.byteimg.com/*",
+    "*://*.snssdk.com/*",
+    "*://*.amemv.com/*",
+    "*://*.zjcdn.com/*",
+    "*://*.toutiaovod.com/*",
+    "*://*.bytevcloudcdn.com/*",
+    "*://*.365yg.com/*",
+    "*://*.ixigua.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "referer_rules",
+        "enabled": true,
+        "path": "rules/referer_rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.tiktok.com/*",
+        "*://*.douyin.com/*",
+        "*://*.iesdouyin.com/*"
+      ],
+      "js": [
+        "src/content/page_bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*.png",
+        "assets/*.md"
+      ],
+      "matches": [
+        "*://*.tiktok.com/*",
+        "*://*.douyin.com/*",
+        "*://*.iesdouyin.com/*"
+      ]
+    }
+  ]
+}

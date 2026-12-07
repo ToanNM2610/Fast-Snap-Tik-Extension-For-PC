@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "Referer",
+          "operation": "set",
+          "value": "https://www.tiktok.com/"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "tiktok.com",
+        "tiktokcdn.com",
+        "tiktokcdn-us.com",
+        "tiktokcdn-eu.com",
+        "tiktokv.com",
+        "byteoversea.com",
+        "ibytedtos.com",
+        "muscdn.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "media",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "Referer",
+          "operation": "set",
+          "value": "https://www.douyin.com/"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "douyin.com",
+        "iesdouyin.com",
+        "douyinvod.com",
+        "douyinpic.com",
+        "douyincdn.com",
+        "byteimg.com",
+        "snssdk.com",
+        "amemv.com",
+        "zjcdn.com",
+        "toutiaovod.com",
+        "bytevcloudcdn.com",
+        "365yg.com",
+        "ixigua.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "media",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 2,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        {
+          "header": "User-Agent",
+          "operation": "set",
+          "value": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+        },
+        {
+          "header": "Referer",
+          "operation": "set",
+          "value": "https://www.douyin.com/"
+        }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||iesdouyin.com/share/",
+      "resourceTypes": [
+        "main_frame",
+        "sub_frame",
+        "xmlhttprequest"
+      ]
+    }
+  }
+]
