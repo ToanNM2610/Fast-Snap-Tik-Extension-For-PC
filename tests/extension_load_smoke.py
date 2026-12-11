@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import time
@@ -9,6 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 EXT_DIR = Path(__file__).resolve().parent.parent
+EXPECTED_VERSION = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))["version"]
 PROFILE_DIR = Path(r"F:\Work with AI\SnapTIK\TEST\For PC\data\tmp\ext_smoke_profile")
 
 
@@ -186,7 +188,7 @@ def run_smoke() -> None:
                 page.wait_for_selector("#screen-updates.active", timeout=3000)
                 page.wait_for_timeout(400)
                 updates_text = page.locator("#updates-list").inner_text()
-                assert "1.0.0" in updates_text, f"Changelog 1.0.0 missing in Updates: {updates_text[:200]}"
+                assert EXPECTED_VERSION in updates_text, f"Changelog {EXPECTED_VERSION} missing in Updates: {updates_text[:200]}"
                 page.locator("#screen-updates [data-back='settings']").click()
                 page.wait_for_selector("#screen-settings.active", timeout=3000)
                 print("[OK] Updates changelog verified", flush=True)
@@ -195,7 +197,7 @@ def run_smoke() -> None:
                 page.locator("#nav-about").click()
                 page.wait_for_selector("#screen-about.active", timeout=3000)
                 about_text = page.locator("#screen-about").inner_text()
-                assert "Fast Snap Tik" in about_text and "1.0.0" in about_text and "Stone" in about_text, (
+                assert "Fast Snap Tik" in about_text and EXPECTED_VERSION in about_text and "Stone" in about_text, (
                     f"About card missing expected info: {about_text[:200]}"
                 )
                 page.locator("#screen-about [data-back='settings']").click()

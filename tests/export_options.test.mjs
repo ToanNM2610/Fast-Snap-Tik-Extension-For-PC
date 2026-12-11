@@ -60,6 +60,14 @@ describe("ExportOptions", () => {
         options.map((o) => o.id),
         ["video_720", "video_1080", "video_max", "audio"]
       );
+      assert.equal(options[1].media.isHevc, false);
+
+      const hevc4k = ExportOptions.build(
+        videoInfo([fmt(1920, 1080, "h264", 2000), fmt(3840, 2160, "bytevc1", 2500)])
+      );
+      const maxOpt = hevc4k.find((o) => o.id === ExportOptions.VIDEO_MAX);
+      assert.equal(maxOpt.media.isHevc, true);
+      assert.equal(maxOpt.media.quality, "2160p");
     });
 
     it("prefers H.264 over HEVC at the same resolution and picks highest bitrate", () => {

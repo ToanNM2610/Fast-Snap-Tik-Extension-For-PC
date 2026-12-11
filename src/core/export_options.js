@@ -117,6 +117,7 @@ function resolveSpec(spec, info) {
         quality: shortSide > 0 ? `${shortSide}p` : null,
         resolution: w > 0 && h > 0 ? `${w}x${h}` : null,
         sizeBytes: typeof picked.sizeBytes === "number" && picked.sizeBytes > 0 ? picked.sizeBytes : null,
+        isHevc: isHevcOf(picked),
         audioFromVideo: false,
       };
     }

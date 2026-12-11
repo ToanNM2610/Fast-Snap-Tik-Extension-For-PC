@@ -14,7 +14,7 @@ Tiện ích mở rộng Manifest V3 gọn nhẹ cho **Microsoft Edge** và **Goo
 
 Fast Snap Tik đọc trực tiếp dữ liệu phương tiện được nhúng trên trang TikTok hoặc Douyin và tải luồng gốc không logo từ máy chủ CDN về máy tính của bạn—không mã hóa lại video, không qua máy chủ trung gian và không phụ thuộc thư viện bên ngoài.
 
-- **Quy trình 1-Click & Theo dõi lướt liên tục:** Nhấn biểu tượng trên thanh công cụ để tự động lấy đúng video TikTok/Douyin đang lướt tới, chọn định dạng, tải phân mảnh 4 luồng kèm thanh tiến trình (giữ nguyên khi đóng và mở lại popup) có nút **Hủy**, và thực hiện ngay **Mở**, **Chia sẻ / Sao chép**, hoặc **Mở thư mục**.
+- **Quy trình 1-Click & Theo dõi lướt liên tục:** Nhấn biểu tượng trên thanh công cụ để tự động lấy đúng video TikTok/Douyin đang lướt tới, chọn định dạng, tải phân mảnh 2 luồng qua Blob URL tiết kiệm RAM kèm thanh tiến trình (giữ nguyên khi đóng và mở lại popup) có nút **Hủy**, và thực hiện ngay **Mở**, **Chia sẻ / Sao chép**, hoặc **Mở thư mục**.
 - **Hỗ trợ TikTok & Douyin:**
   - **Video:** Tải MP4 không logo (`720p`, `1080p`, `Tối đa`), ưu tiên H.264 trước HEVC để tương thích tốt nhất.
   - **Âm thanh:** Tải trực tiếp bản nhạc/âm thanh khi bài đăng có sẵn.
@@ -35,7 +35,7 @@ Fast Snap Tik đọc trực tiếp dữ liệu phương tiện được nhúng t
 
 **Nền tảng & Liên kết hỗ trợ:**
 - **TikTok:** `tiktok.com`, `vt.tiktok.com`, `vm.tiktok.com` (video, bài đăng ảnh và văn bản chia sẻ)
-- **Douyin:** `douyin.com`, `v.douyin.com`, `iesdouyin.com` (video, bài đăng ảnh, ảnh động, liên kết `modal_id` và văn bản chia sẻ tiếng Trung)
+- **Douyin:** `douyin.com`, `v.douyin.com`, `iesdouyin.com` (video, bài đăng ảnh, ảnh động, liên kết tìm kiếm & bảng tin `modal_id` như `/jingxuan/search/...`, và văn bản chia sẻ tiếng Trung)
 
 ---
 
@@ -107,6 +107,7 @@ Mọi thao tác phân tích, trích xuất và tải xuống đều diễn ra **
 | `downloads` | Tải video, âm thanh và ảnh không logo vào `TikTokSave/Videos` hoặc `TikTokSave/Pictures`, theo dõi tiến trình trực tiếp, hỗ trợ Hủy và Mở thư mục. |
 | `downloads.open` | Cho phép nút **Mở** mở tệp vừa tải bằng ứng dụng mặc định trên máy. |
 | `storage` | Lưu tùy chọn cá nhân (giao diện, ngôn ngữ, công tắc nhật ký), lịch sử tải xuống, trạng thái phiên tải và nhật ký đã ẩn thông tin nhạy cảm vào `chrome.storage.local` / `chrome.storage.session`. |
+| `offscreen` | Mở tài liệu offscreen MV3 gọn nhẹ (`src/offscreen/offscreen.html`) để ghép video phân mảnh thành `blob:` URL trực tiếp, tránh phình RAM và crash do chuỗi Base64. |
 | `declarativeNetRequestWithHostAccess` | Áp dụng quy tắc tĩnh (`rules/referer_rules.json`) tự động gắn tiêu đề `Referer` (`https://www.tiktok.com/` hoặc `https://www.douyin.com/`) khi tải từ CDN chính thức để tránh lỗi HTTP 403. |
 | Quyền tên miền (TikTok, Douyin & CDN chính thức) | Cho phép đọc trang bài đăng TikTok/Douyin (`tiktok.com`, `douyin.com`, `iesdouyin.com`) và tải tệp gốc trực tiếp từ các CDN chính thức (`tiktokcdn.com`, `douyinvod.com`, `douyinpic.com`, v.v.). |
 

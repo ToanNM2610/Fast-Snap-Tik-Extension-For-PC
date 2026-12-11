@@ -124,7 +124,26 @@ describe("LinkParser", () => {
         LinkParser.videoId("https://www.douyin.com/search/test?aid=1&modal_id=777888&foo=bar"),
         "777888"
       );
+      assert.equal(
+        LinkParser.videoId(
+          "https://www.douyin.com/jingxuan/search/gemini%20singing?aid=c84196a4-cea6-47d9-a963-ab454bcb1c36&modal_id=7707492430681066752&type=general"
+        ),
+        "7707492430681066752"
+      );
       assert.equal(LinkParser.videoId("https://v.douyin.com/abc/"), null);
+    });
+
+    it("extracts Douyin jingxuan search URLs with encoded or Unicode keywords", () => {
+      const searchUrl =
+        "https://www.douyin.com/jingxuan/search/gemini%20singing?aid=c84196a4-cea6-47d9-a963-ab454bcb1c36&modal_id=7707492430681066752&type=general";
+      assert.equal(
+        LinkParser.findSupportedUrl(`[发现更多精彩视频 - 抖音搜索](${searchUrl})`),
+        searchUrl
+      );
+      const unicodeSearchUrl =
+        "https://www.douyin.com/jingxuan/search/人工智能?aid=c84196a4&modal_id=7707492430681066752&type=general";
+      assert.equal(LinkParser.findDouyinUrl(unicodeSearchUrl), unicodeSearchUrl);
+      assert.equal(LinkParser.videoId(unicodeSearchUrl), "7707492430681066752");
     });
   });
 });

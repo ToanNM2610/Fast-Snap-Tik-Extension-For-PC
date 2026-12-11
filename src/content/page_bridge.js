@@ -27,7 +27,7 @@
     /\/aweme\/v1\/web\/module\/feed/i,
     /\/aweme\/v1\/web\/jingxuan/i,
     /\/aweme\/v1\/web\/aweme\/related/i,
-    /\/aweme\/v1\/web\/general\/search/i,
+    /\/aweme\/v1\/web\/(?:(?:general|discover)\/)?search\//i,
     /\/web\/api\/v2\/aweme\/iteminfo/i,
     /\/api\/item\/detail/i,
     /\/api\/post\/item_list/i,
@@ -294,13 +294,30 @@
       }
     } catch (_) {}
 
-    // 2. Douyin data-e2e-vid attribute on active slide or descendant
+    // 2. Douyin data-e2e-vid / data-aweme-id / data-item-id / waterfall_item_<id> on active slide or search card
     try {
       var host = location.hostname || "";
-      var vidAttr = root.getAttribute && root.getAttribute("data-e2e-vid");
+      var vidAttr =
+        (root.getAttribute &&
+          (root.getAttribute("data-e2e-vid") ||
+            root.getAttribute("data-aweme-id") ||
+            root.getAttribute("data-item-id") ||
+            root.getAttribute("data-vid"))) ||
+        "";
       if (!vidAttr) {
-        var withAttr = root.querySelector("[data-e2e-vid]");
-        if (withAttr) vidAttr = withAttr.getAttribute("data-e2e-vid");
+        var withAttr = root.querySelector("[data-e2e-vid], [data-aweme-id], [data-item-id], [data-vid]");
+        if (withAttr) {
+          vidAttr =
+            withAttr.getAttribute("data-e2e-vid") ||
+            withAttr.getAttribute("data-aweme-id") ||
+            withAttr.getAttribute("data-item-id") ||
+            withAttr.getAttribute("data-vid") ||
+            "";
+        }
+      }
+      if (!vidAttr && root.id) {
+        var wf = /waterfall_item_(\d{12,24})/.exec(root.id);
+        if (wf) vidAttr = wf[1];
       }
       if (vidAttr && /^\d{12,24}$/.test(vidAttr.trim())) {
         if (/douyin/i.test(host)) {
@@ -390,26 +407,31 @@
       } catch (_) {}
     }
 
-    // If we are on a feed/profile page (not already a specific post URL),
-    // inspect the best visible/playing video's ancestor chain to find its post URL.
+    // If we are on a feed/search/profile page (not already a specific post URL),
+    // inspect the best visible/playing video's modal or ancestor chain to find its post URL.
     if (!result.activePostUrl) {
-      // Check Douyin active feed slide explicitly first
+      // Check Douyin active feed slide or search/detail modal explicitly first
       try {
-        var activeSlide = document.querySelector(
-          '[data-e2e="feed-active-video"], .swiper-slide-active'
+        var activeContainers = document.querySelectorAll(
+          '[data-e2e="feed-active-video"], .swiper-slide-active, [data-e2e="video-detail"], [role="dialog"]'
         );
-        if (activeSlide) {
-          var fromSlide = extractIdFromElementTree(activeSlide);
+        for (var c = 0; c < activeContainers.length; c++) {
+          var container = activeContainers[c];
+          if (container.getAttribute("role") === "dialog" && !container.querySelector("video")) {
+            continue;
+          }
+          var fromSlide = extractIdFromElementTree(container);
           if (fromSlide) {
             result.activePostUrl = fromSlide;
+            break;
           }
         }
       } catch (_) {}
 
-      // Walk ancestors of the primary visible/playing <video>
+      // Walk ancestors of the primary visible/playing <video> (React/xgplayer wraps up to ~20 levels)
       if (!result.activePostUrl && scored.length > 0 && scored[0].score > 0) {
         var node = scored[0].el;
-        for (var depth = 0; depth < 12 && node && node !== document.body; depth++) {
+        for (var depth = 0; depth < 24 && node && node !== document.body; depth++) {
           var found = extractIdFromElementTree(node);
           if (found) {
             result.activePostUrl = found;

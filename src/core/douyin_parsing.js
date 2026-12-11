@@ -112,6 +112,11 @@ export const DouyinUrls = Object.freeze({
 });
 
 const AUDIO_EXTENSIONS = [".mp3", ".m4a", ".aac", ".wav", ".ogg"];
+const DASH_VIDEO_ONLY_REGEX = /\/media-video-[a-z0-9]+\//i;
+
+function isDashVideoOnlyUrl(url) {
+  return DASH_VIDEO_ONLY_REGEX.test(String(url || ""));
+}
 
 function isAudioOnlyUrl(url) {
   const lower = String(url || "").toLowerCase();
@@ -309,7 +314,8 @@ function readFormats(video) {
     );
   }
 
-  return out;
+  const muxed = out.filter((f) => !f.urls.every(isDashVideoOnlyUrl));
+  return muxed.length > 0 ? muxed : out;
 }
 
 function clipUrlsOf(entry) {

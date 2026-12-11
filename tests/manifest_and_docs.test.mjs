@@ -68,6 +68,7 @@ describe("Manifest V3, DNR rules, icons, changelogs, READMEs, purity, and syntax
       "downloads",
       "downloads.open",
       "storage",
+      "offscreen",
       "declarativeNetRequestWithHostAccess",
     ];
     for (const perm of requiredPerms) {
@@ -83,6 +84,8 @@ describe("Manifest V3, DNR rules, icons, changelogs, READMEs, purity, and syntax
     const referenced = new Set();
     referenced.add(manifest.background.service_worker);
     referenced.add(manifest.action.default_popup);
+    referenced.add("src/offscreen/offscreen.html");
+    referenced.add("src/offscreen/offscreen.js");
     for (const iconPath of Object.values(manifest.icons || {})) referenced.add(iconPath);
     for (const iconPath of Object.values(manifest.action?.default_icon || {})) referenced.add(iconPath);
     for (const ruleRes of manifest.declarative_net_request?.rule_resources || []) {

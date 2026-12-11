@@ -29,11 +29,13 @@ import { LogLevel, LogRedactor } from "../core/log_redactor.js";
 const MAX_HISTORY = 200;
 const MAX_LOGS = 500;
 const MAX_FETCH_DATA_URL_BYTES = 50 * 1024 * 1024;
-const RANGE_CHUNK_SIZE = 1024 * 1024; // 1 MB chunks bypass single-connection CDN throttling
-const RANGE_CONCURRENCY = 4;
-const RANGE_MAX_BYTES = 45 * 1024 * 1024;
-const RANGE_CHUNK_TIMEOUT_MS = 12000;
+const RANGE_CHUNK_SIZE = 2 * 1024 * 1024; // 2 MB chunks with 2 threads balance speed and memory
+const RANGE_CONCURRENCY = 2;
+const RANGE_MAX_BYTES = 180 * 1024 * 1024;
+const RANGE_CHUNK_TIMEOUT_MS = 15000;
 const RANGE_CHUNK_RETRIES = 3;
+const RANGE_PROGRESS_THROTTLE_MS = 300;
+const OFFSCREEN_DOCUMENT_PATH = "src/offscreen/offscreen.html";
 const HIDDEN_TAB_TIMEOUT_MS = 12000;
 const HIDDEN_TAB_POLL_MS = 600;
 const DOWNLOAD_POLL_MS = 350;
@@ -862,10 +864,62 @@ async function waitForChromeDownload(downloadId) {
   });
 }
 
+let offscreenCreating = null;
+
+async function ensureOffscreenDocument() {
+  if (!chrome.offscreen || typeof chrome.offscreen.createDocument !== "function") {
+    return false;
+  }
+  const offscreenUrl = chrome.runtime.getURL(OFFSCREEN_DOCUMENT_PATH);
+  if (typeof chrome.runtime.getContexts === "function") {
+    try {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ["OFFSCREEN_DOCUMENT"],
+        documentUrls: [offscreenUrl],
+      });
+      if (Array.isArray(contexts) && contexts.length > 0) return true;
+    } catch (_) {}
+  }
+  if (!offscreenCreating) {
+    offscreenCreating = chrome.offscreen
+      .createDocument({
+        url: OFFSCREEN_DOCUMENT_PATH,
+        reasons: ["BLOBS"],
+        justification: "Create memory-safe Blob URLs for chunked video downloads without Base64 spikes.",
+      })
+      .catch((err) => {
+        if (!String(err?.message || err).includes("Only a single offscreen document")) {
+          throw err;
+        }
+      })
+      .finally(() => {
+        offscreenCreating = null;
+      });
+  }
+  await offscreenCreating;
+  return true;
+}
+
+function sendOffscreenMessage(payload) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ ...payload, target: "offscreen" }, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message || "Offscreen message failed" });
+          return;
+        }
+        resolve(resp || { ok: false, error: "Empty offscreen response" });
+      });
+    } catch (err) {
+      resolve({ ok: false, error: err?.message || String(err) });
+    }
+  });
+}
+
 /**
- * Downloads a video/audio file using parallel 1 MB HTTP Range requests so Douyin/TikTok CDN
- * single-connection QoS throttling (~60% -> 1 KB/s) is avoided. Returns null if Range is not
- * supported or file exceeds RANGE_MAX_BYTES, allowing seamless fallback to direct download.
+ * Downloads a video/audio file via the Offscreen Document using 2-thread 2 MB HTTP Range
+ * requests into a zero-copy Blob URL, avoiding both CDN 60% throttling and Base64 RAM spikes.
+ * Returns null if Range/Offscreen is unavailable or file exceeds RANGE_MAX_BYTES.
  */
 async function downloadViaRangeChunks(job, candidates, filename, itemIndex, totalItems) {
   if (!/\.(?:mp4|m4a|mp3)$/i.test(filename)) return null;
@@ -910,134 +964,93 @@ async function downloadViaRangeChunks(job, candidates, filename, itemIndex, tota
     return null;
   }
 
-  const chunks = [];
-  for (let start = 0; start < totalBytes; start += RANGE_CHUNK_SIZE) {
-    chunks.push({ start, end: Math.min(totalBytes - 1, start + RANGE_CHUNK_SIZE - 1) });
+  let offscreenReady = false;
+  try {
+    offscreenReady = await ensureOffscreenDocument();
+  } catch (err) {
+    await appendLog(LogLevel.WARN, "Download", `Offscreen unavailable (${err?.message || err}), falling back to direct download`);
+    return null;
   }
-
-  const output = new Uint8Array(totalBytes);
-  let nextChunkIdx = 0;
-  let receivedBytes = 0;
-  let failedErr = null;
-
-  const updateProgress = () => {
-    const itemFrac = Math.max(0, Math.min(0.98, receivedBytes / totalBytes));
-    const overall = (itemIndex + itemFrac) / totalItems;
-    job.status.progress = overall;
-    job.status.indeterminate = false;
-    job.status.bytesReceived = receivedBytes;
-    job.status.totalBytes = totalBytes;
-    broadcastProgress({ ...job.status });
-  };
-  updateProgress();
-
-  const worker = async () => {
-    while (!failedErr && !job.cancelled) {
-      const idx = nextChunkIdx++;
-      if (idx >= chunks.length) return;
-      const { start, end } = chunks[idx];
-      const expectedLen = end - start + 1;
-      let chunkDone = false;
-      let lastChunkErr = null;
-
-      for (let attempt = 0; attempt < RANGE_CHUNK_RETRIES; attempt++) {
-        if (job.cancelled) throw new Error("USER_CANCELED");
-        const mirrorUrl = workingUrls[(idx + attempt) % workingUrls.length];
-        try {
-          const resp = await fetchWithTimeout(
-            job,
-            mirrorUrl,
-            {
-              method: "GET",
-              headers: { Range: `bytes=${start}-${end}` },
-              credentials: "include",
-              redirect: "follow",
-            },
-            RANGE_CHUNK_TIMEOUT_MS
-          );
-          if (resp.status === 200 && chunks.length > 1) {
-            throw new Error("Server ignored Range header");
-          }
-          if (resp.status !== 206 && resp.status !== 200) {
-            throw new Error(`HTTP ${resp.status}`);
-          }
-          const buf = await resp.arrayBuffer();
-          const slice = new Uint8Array(buf);
-          if (slice.length === expectedLen) {
-            output.set(slice, start);
-          } else {
-            throw new Error(`Chunk length mismatch (${slice.length} != ${expectedLen})`);
-          }
-          receivedBytes += expectedLen;
-          updateProgress();
-          chunkDone = true;
-          break;
-        } catch (err) {
-          if (job.cancelled) throw new Error("USER_CANCELED");
-          lastChunkErr = err;
-        }
-      }
-
-      if (!chunkDone) {
-        failedErr = lastChunkErr || new Error("Chunk download failed");
-        return;
-      }
-    }
-  };
-
-  const workerCount = Math.min(RANGE_CONCURRENCY, chunks.length);
-  await Promise.all(Array.from({ length: workerCount }, () => worker()));
-
-  if (job.cancelled) {
-    throw new Error("USER_CANCELED");
-  }
-  if (failedErr) {
-    await appendLog(LogLevel.WARN, "Download", `Range chunk download failed (${failedErr.message}), falling back to direct download`);
+  if (!offscreenReady) {
     return null;
   }
 
-  const dataUrl = `data:${mime};base64,${bytesToBase64(output)}`;
-  const downloadId = await chrome.downloads.download({
-    url: dataUrl,
-    filename,
-    conflictAction: "uniquify",
-    saveAs: false,
-  });
-  job.currentDownloadId = downloadId;
-  if (job.cancelled) {
-    try {
-      await chrome.downloads.cancel(downloadId);
-    } catch (_) {}
-    throw new Error("USER_CANCELED");
-  }
-  await saveSessionState({
-    activeJobSession: job.context
-      ? { ...job.context, jobId: job.jobId, downloadId, status: { ...job.status } }
-      : null,
-  });
+  job.offscreenRangeMeta = { itemIndex, totalItems };
+  let blobUrl = null;
+  try {
+    const offRes = await sendOffscreenMessage({
+      type: "OFFSCREEN_RANGE_DOWNLOAD",
+      jobId: job.jobId,
+      workingUrls,
+      totalBytes,
+      mime,
+      chunkSize: RANGE_CHUNK_SIZE,
+      concurrency: RANGE_CONCURRENCY,
+      chunkTimeoutMs: RANGE_CHUNK_TIMEOUT_MS,
+      retries: RANGE_CHUNK_RETRIES,
+      progressThrottleMs: RANGE_PROGRESS_THROTTLE_MS,
+    });
 
-  const outcome = await waitForChromeDownload(downloadId);
-  if (!outcome.ok) {
-    if (job.cancelled || outcome.reason === "USER_CANCELED") {
+    if (job.cancelled || offRes?.cancelled) {
       throw new Error("USER_CANCELED");
     }
-    throw new Error(outcome.reason || "SAVE_FAILED");
-  }
-
-  let finalFilename = filename;
-  try {
-    const items = await chrome.downloads.search({ id: downloadId });
-    if (items && items[0] && items[0].filename) {
-      finalFilename = items[0].filename;
+    if (!offRes || !offRes.ok || !offRes.blobUrl) {
+      await appendLog(
+        LogLevel.WARN,
+        "Download",
+        `Range chunk download failed (${offRes?.error || "unknown"}), falling back to direct download`
+      );
+      return null;
     }
-  } catch (_) {}
 
-  job.status.progress = (itemIndex + 1) / totalItems;
-  job.status.bytesReceived = totalBytes;
-  job.status.totalBytes = totalBytes;
-  broadcastProgress({ ...job.status });
+    blobUrl = offRes.blobUrl;
+    const downloadId = await chrome.downloads.download({
+      url: blobUrl,
+      filename,
+      conflictAction: "uniquify",
+      saveAs: false,
+    });
+    job.currentDownloadId = downloadId;
+    if (job.cancelled) {
+      try {
+        await chrome.downloads.cancel(downloadId);
+      } catch (_) {}
+      throw new Error("USER_CANCELED");
+    }
+    await saveSessionState({
+      activeJobSession: job.context
+        ? { ...job.context, jobId: job.jobId, downloadId, status: { ...job.status } }
+        : null,
+    });
 
-  return { downloadId, url: resolvedUrl, filename: finalFilename };
+    const outcome = await waitForChromeDownload(downloadId);
+    if (!outcome.ok) {
+      if (job.cancelled || outcome.reason === "USER_CANCELED") {
+        throw new Error("USER_CANCELED");
+      }
+      throw new Error(outcome.reason || "SAVE_FAILED");
+    }
+
+    let finalFilename = filename;
+    try {
+      const items = await chrome.downloads.search({ id: downloadId });
+      if (items && items[0] && items[0].filename) {
+        finalFilename = items[0].filename;
+      }
+    } catch (_) {}
+
+    job.status.progress = (itemIndex + 1) / totalItems;
+    job.status.bytesReceived = totalBytes;
+    job.status.totalBytes = totalBytes;
+    broadcastProgress({ ...job.status });
+
+    return { downloadId, url: resolvedUrl, filename: finalFilename };
+  } finally {
+    job.offscreenRangeMeta = null;
+    if (blobUrl) {
+      sendOffscreenMessage({ type: "OFFSCREEN_REVOKE_BLOB", blobUrl }).catch(() => {});
+    }
+  }
 }
 
 async function downloadSingleFile(job, urls, filename, itemIndex, totalItems) {
@@ -1574,6 +1587,18 @@ async function handleMessage(msg, sender) {
       }
       let liveUrl = tabUrl;
       try {
+        const probe = await chrome.scripting.executeScript({
+          target: { tabId: activeTab.id },
+          world: "MAIN",
+          func: () => Boolean(window.__FAST_SNAP_TIK_BRIDGE_INSTALLED__),
+        });
+        if (!Array.isArray(probe) || !probe[0]?.result) {
+          await chrome.scripting.executeScript({
+            target: { tabId: activeTab.id },
+            world: "MAIN",
+            files: ["src/content/page_bridge.js"],
+          });
+        }
         const results = await chrome.scripting.executeScript({
           target: { tabId: activeTab.id },
           world: "MAIN",
@@ -1686,10 +1711,25 @@ async function handleMessage(msg, sender) {
       return { ok: true, status: done };
     }
 
+    case "OFFSCREEN_RANGE_PROGRESS": {
+      const job = activeJobs.get(msg.jobId);
+      if (job && !job.cancelled && job.offscreenRangeMeta && msg.totalBytes > 0) {
+        const { itemIndex, totalItems } = job.offscreenRangeMeta;
+        const itemFrac = Math.max(0, Math.min(0.98, (Number(msg.receivedBytes) || 0) / msg.totalBytes));
+        job.status.progress = (itemIndex + itemFrac) / totalItems;
+        job.status.indeterminate = false;
+        job.status.bytesReceived = Number(msg.receivedBytes) || 0;
+        job.status.totalBytes = Number(msg.totalBytes) || 0;
+        broadcastProgress({ ...job.status });
+      }
+      return { ok: true };
+    }
+
     case "CANCEL_DOWNLOAD": {
       const job = activeJobs.get(msg.jobId);
       if (job) {
         job.cancelled = true;
+        sendOffscreenMessage({ type: "OFFSCREEN_RANGE_CANCEL", jobId: msg.jobId }).catch(() => {});
         if (job.abortControllers) {
           for (const ctrl of job.abortControllers) {
             try {
@@ -1760,6 +1800,7 @@ async function handleMessage(msg, sender) {
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg && msg.target === "offscreen") return false;
   handleMessage(msg, sender)
     .then((res) => sendResponse(res))
     .catch((err) => sendResponse(formatErrorResponse(err)));

@@ -8,6 +8,7 @@ export const Platform = Object.freeze({
  * whitespace, brackets, or quotes.
  */
 const URL_REGEX = /https?:\/\/[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+/gi;
+const SEARCH_UNICODE_TAIL_REGEX = /^[^\s)\]"']+\?[^\s)\]"']+/;
 const VIDEO_ID_REGEX = /\/(?:video|photo|note|v)\/(\d+)/;
 const MODAL_ID_REGEX = /[?&]modal_id=(\d+)/;
 const TRAILING_JUNK_REGEX = /[.,;!)\]"':]+$/;
@@ -17,7 +18,16 @@ function findUrl(text, accept) {
   URL_REGEX.lastIndex = 0;
   let match;
   while ((match = URL_REGEX.exec(text)) !== null) {
-    const cleaned = LinkParser.cleanUrl(match[0]);
+    let raw = match[0];
+    // Preserve decoded non-ASCII keywords in Douyin search URLs (e.g. /jingxuan/search/中文?modal_id=...)
+    if (/\/search\//i.test(raw) && !raw.includes("?")) {
+      const tail = SEARCH_UNICODE_TAIL_REGEX.exec(text.slice(URL_REGEX.lastIndex));
+      if (tail) {
+        raw += tail[0];
+        URL_REGEX.lastIndex += tail[0].length;
+      }
+    }
+    const cleaned = LinkParser.cleanUrl(raw);
     if (accept(cleaned)) return cleaned;
   }
   return null;

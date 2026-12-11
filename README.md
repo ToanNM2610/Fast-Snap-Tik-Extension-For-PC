@@ -14,7 +14,7 @@ A lightweight Manifest V3 browser extension for **Microsoft Edge** and **Google 
 
 Fast Snap Tik reads the media metadata embedded directly in the TikTok or Douyin page and downloads the original watermark-free CDN stream straight to your computer—no re-encoding, no third-party servers, and no external dependencies.
 
-- **1-Click Workflow & Live Scroll Tracking:** Click the toolbar icon to automatically grab the active TikTok/Douyin video as you scroll, choose a format, watch live 4-thread Range download progress (preserved even if you close and reopen the popup) with **Cancel**, and immediately **Open**, **Share / Copy**, or **Open folder**.
+- **1-Click Workflow & Live Scroll Tracking:** Click the toolbar icon to automatically grab the active TikTok/Douyin video as you scroll, choose a format, watch live 2-thread Range download progress via memory-safe Blob URLs (preserved even if you close and reopen the popup) with **Cancel**, and immediately **Open**, **Share / Copy**, or **Open folder**.
 - **TikTok & Douyin Support:**
   - **Videos:** Watermark-free MP4 (`720p`, `1080p`, `Max`), prioritizing H.264 over HEVC for maximum compatibility.
   - **Audio:** Direct audio track download when available.
@@ -35,7 +35,7 @@ Fast Snap Tik reads the media metadata embedded directly in the TikTok or Douyin
 
 **Supported Platforms & Links:**
 - **TikTok:** `tiktok.com`, `vt.tiktok.com`, `vm.tiktok.com` (video, photo posts, and shared text)
-- **Douyin:** `douyin.com`, `v.douyin.com`, `iesdouyin.com` (video, photo posts, live photos, `modal_id` links, and Chinese share text)
+- **Douyin:** `douyin.com`, `v.douyin.com`, `iesdouyin.com` (video, photo posts, live photos, search & feed `modal_id` links such as `/jingxuan/search/...`, and Chinese share text)
 
 ---
 
@@ -107,6 +107,7 @@ All parsing, extraction, and downloading happen **100% locally** inside your bro
 | `downloads` | Downloads watermark-free videos, audio, and photos into `TikTokSave/Videos` or `TikTokSave/Pictures`, tracks progress, and enables Cancel and Open folder. |
 | `downloads.open` | Allows the **Open** button to open a completed download in your default app. |
 | `storage` | Saves your local preferences (theme, language, logging switch), download history, session download state, and redacted logs in `chrome.storage.local` / `chrome.storage.session`. |
+| `offscreen` | Hosts a lightweight MV3 offscreen document (`src/offscreen/offscreen.html`) to assemble chunked video downloads into zero-copy `blob:` URLs without Base64 RAM spikes. |
 | `declarativeNetRequestWithHostAccess` | Applies static rules (`rules/referer_rules.json`) that attach the required `Referer` header (`https://www.tiktok.com/` or `https://www.douyin.com/`) for official CDN downloads to avoid HTTP 403 errors. |
 | Host permissions (TikTok, Douyin & official CDNs) | Allows reading TikTok/Douyin post pages (`tiktok.com`, `douyin.com`, `iesdouyin.com`) and fetching original media directly from their official CDNs (`tiktokcdn.com`, `douyinvod.com`, `douyinpic.com`, etc.). |
 

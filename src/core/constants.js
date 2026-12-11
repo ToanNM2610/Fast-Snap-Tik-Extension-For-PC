@@ -1,6 +1,6 @@
 export const APP_NAME = "Fast Snap Tik";
-export const VERSION_NAME = "1.0.0";
-export const VERSION_CODE = 1;
+export const VERSION_NAME = "1.2.0";
+export const VERSION_CODE = 3;
 
 export const TIKTOK_REFERER = "https://www.tiktok.com/";
 export const DOUYIN_REFERER = "https://www.douyin.com/";

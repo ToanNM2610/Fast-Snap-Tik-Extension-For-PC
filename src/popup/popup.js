@@ -435,6 +435,7 @@ function renderVideoSection() {
     if (opt.enabled && opt.media) {
       const parts = [];
       if (opt.media.resolution) parts.push(opt.media.resolution);
+      if (opt.media.isHevc) parts.push("H.265");
       const sizeStr = formatBytes(opt.media.sizeBytes);
       if (sizeStr) parts.push(sizeStr);
       metaEl.textContent = parts.join(" · ");
@@ -582,7 +583,13 @@ function renderPhotoSection() {
 
       const metaEl = document.createElement("span");
       metaEl.className = "option-meta";
-      metaEl.textContent = opt.media?.resolution || formatBytes(opt.media?.sizeBytes);
+      metaEl.textContent = [
+        opt.media?.resolution,
+        opt.media?.isHevc ? "H.265" : "",
+        formatBytes(opt.media?.sizeBytes),
+      ]
+        .filter(Boolean)
+        .join(" · ");
 
       metaWrap.append(titleEl, metaEl);
 

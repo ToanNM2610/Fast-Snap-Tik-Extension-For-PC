@@ -20,6 +20,12 @@ describe("DouyinUrls", () => {
       DouyinUrls.canonical("https://www.douyin.com/video/7123456789?previous_page=share#top"),
       "https://www.douyin.com/video/7123456789"
     );
+    assert.equal(
+      DouyinUrls.canonical(
+        "https://www.douyin.com/jingxuan/search/gemini%20singing?aid=c84196a4-cea6-47d9-a963-ab454bcb1c36&modal_id=7707492430681066752&type=general"
+      ),
+      "https://www.douyin.com/video/7707492430681066752"
+    );
   });
 
   it("normalizes protocol, replaces /playwm/ with /play/, and drops blob:/javascript:", () => {
@@ -413,5 +419,92 @@ describe("DouyinOutcome.resolve", () => {
       DouyinUrls.mobileShareUrl(`https://www.douyin.com/note/${ID}?foo=1`),
       `https://www.iesdouyin.com/share/note/${ID}/`
     );
+    assert.equal(
+      DouyinUrls.mobileShareUrl(
+        "https://www.douyin.com/jingxuan/search/gemini%20singing?aid=c84196a4-cea6-47d9-a963-ab454bcb1c36&modal_id=7707492430681066752&type=general"
+      ),
+      "https://www.iesdouyin.com/share/video/7707492430681066752/"
+    );
+  });
+
+  it("resolves Douyin search API aweme_info for jingxuan search modal_id links", () => {
+    const searchUrl =
+      "https://www.douyin.com/jingxuan/search/gemini%20singing?aid=c84196a4-cea6-47d9-a963-ab454bcb1c36&modal_id=7707492430681066752&type=general";
+    const searchApiJson = JSON.stringify({
+      status_code: 0,
+      data: [
+        {
+          type: 1,
+          aweme_info: {
+            aweme_id: "7707492430681066752",
+            desc: "Gemini singing search result",
+            author: { nickname: "SearchCreator" },
+            video: {
+              play_addr: {
+                url_list: ["https://v26.douyinvod.com/search-hit.mp4"],
+                width: 1080,
+                height: 1920,
+              },
+            },
+          },
+        },
+      ],
+    });
+    const info = DouyinOutcome.resolve(
+      {
+        url: searchUrl,
+        title: "发现更多精彩视频 - 抖音搜索",
+        interceptedJsons: [searchApiJson],
+        routerJson: null,
+        renderJson: null,
+        videoUrls: [],
+        sniffed: [],
+        verify: false,
+      },
+      searchUrl
+    );
+    assert.equal(info.id, "7707492430681066752");
+    assert.equal(info.title, "Gemini singing search result");
+    assert.equal(info.videoFormats[0].urls[0], "https://v26.douyinvod.com/search-hit.mp4");
+  });
+
+  it("filters out silent DASH video-only streams (/media-video-*) when muxed streams exist", () => {
+    const info = DouyinPageParser.parse(
+      {
+        aweme_detail: {
+          aweme_id: ID,
+          desc: "Muxed + DASH",
+          author: { nickname: "Creator" },
+          video: {
+            bit_rate: [
+              {
+                width: 3840,
+                height: 2160,
+                bit_rate: 9999999,
+                is_h265: 1,
+                play_addr: {
+                  url_list: ["https://v26.douyinvod.com/video/tos/cn/tos-cn-vd-0026/x/media-video-hvc1/?a=1"],
+                  data_size: 65000000,
+                },
+              },
+              {
+                width: 3840,
+                height: 2160,
+                bit_rate: 2111000,
+                is_h265: 1,
+                play_addr: {
+                  url_list: ["https://v26.douyinvod.com/video/tos/cn/tos-cn-ve-15/muxed4k/?a=1"],
+                  data_size: 67000000,
+                },
+              },
+            ],
+          },
+        },
+      },
+      ID
+    );
+    assert.ok(info);
+    assert.equal(info.videoFormats.length, 1);
+    assert.equal(info.videoFormats[0].urls[0], "https://v26.douyinvod.com/video/tos/cn/tos-cn-ve-15/muxed4k/?a=1");
   });
 });
